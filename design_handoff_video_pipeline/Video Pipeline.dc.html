@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&amp;family=Inter+Tight:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; padding: 0; background: #17181b; }
+    * { box-sizing: border-box; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #33363d; border-radius: 4px; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+  </style>
+</helmet>
+
+<div style="min-height: 100vh; background: #17181b; color: #d7dade; font-family: 'Inter Tight', sans-serif; display: flex; justify-content: center; padding: 0 24px 80px 24px;">
+<div style="width: 100%; max-width: 760px;">
+
+  <!-- ===== Header ===== -->
+  <header data-screen-label="Header" style="display: flex; align-items: center; gap: 14px; padding: 20px 2px 14px 2px; border-bottom: 1px solid #26282e; position: sticky; top: 0; background: #17181b; z-index: 5;">
+    <div style="width: 26px; height: 26px; border-radius: 6px; background: #26282e; border: 1px solid #33363d; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #e8a33d;">▶</div>
+    <div style="display: flex; flex-direction: column; gap: 1px;">
+      <div style="font-size: 14px; font-weight: 600; letter-spacing: 0.01em;">video-agent</div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6b7078;">claude · vscode · pipeline</div>
+    </div>
+    <div style="flex: 1;"></div>
+    <label style="display: flex; align-items: center; gap: 7px; font-size: 12px; color: #9aa0a9; cursor: pointer; user-select: none;">
+      <input type="checkbox" checked="{{ batchMode }}" onChange="{{ toggleBatch }}" style="accent-color: #e8a33d; width: 14px; height: 14px; cursor: pointer;">
+      Queue multiple ideas
+    </label>
+    <div style="display: flex; align-items: center; gap: 7px; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 5px 11px; border-radius: 99px; border: 1px solid #33363d; background: #1d1f23; color: {{ agentColor }};">
+      <span style="width: 7px; height: 7px; border-radius: 99px; background: {{ agentColor }}; animation: {{ agentDotAnim }};"></span>
+      {{ agentLabel }}
+    </div>
+  </header>
+
+  <!-- ===== Batch queue strip ===== -->
+  <sc-if value="{{ batchMode }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Queue" style="display: flex; flex-direction: column; gap: 6px; padding: 14px 2px 4px 2px;">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6b7078; letter-spacing: 0.08em;">QUEUE</div>
+      <sc-for list="{{ queue }}" as="q" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1d1f23; border: 1px solid #26282e; border-radius: 8px; font-size: 12px;">
+          <span style="font-family: 'JetBrains Mono', monospace; color: #6b7078;">{{ q.n }}</span>
+          <span style="flex: 1; color: #c3c8cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ q.title }}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ q.color }};">{{ q.status }}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; gap: 8px;">
+        <input placeholder="Add idea to queue…" value="{{ queueDraft }}" onChange="{{ setQueueDraft }}" onKeyDown="{{ queueKeyDown }}" style="flex: 1; background: #1a1b1f; border: 1px dashed #33363d; border-radius: 8px; padding: 8px 12px; color: #d7dade; font-size: 12px; font-family: 'Inter Tight', sans-serif; outline: none;">
+        <button onClick="{{ addToQueue }}" style="background: #26282e; border: 1px solid #33363d; color: #9aa0a9; border-radius: 8px; padding: 8px 14px; font-size: 12px; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="color: #d7dade; border-color: #4a4e57;">Add</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ================= STEP 1 · IDEA ================= -->
+  <section data-screen-label="Step 1 Idea" style="display: flex; gap: 16px; padding-top: 22px;">
+    <div style="display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0;">
+      <div style="width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; border: 1px solid {{ ideaRing }}; color: {{ ideaRing }}; background: #1d1f23;">{{ ideaBadge }}</div>
+      <div style="flex: 1; width: 1px; background: #26282e; margin-top: 8px;"></div>
+    </div>
+    <div style="flex: 1; padding-bottom: 26px; min-width: 0;">
+      <div style="display: flex; align-items: baseline; gap: 10px;">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Idea → brief</h2>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ ideaRing }}; letter-spacing: 0.06em;">{{ ideaStatusLabel }}</span>
+      </div>
+      <p style="margin: 4px 0 12px 0; font-size: 12px; color: #6b7078;">Claude expands your idea into a hook, shot list and source-search queries.</p>
+
+      <sc-if value="{{ ideaIdle }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <textarea rows="2" value="{{ ideaText }}" onChange="{{ setIdeaText }}" placeholder="Describe the video idea…" style="width: 100%; background: #1d1f23; border: 1px solid #33363d; border-radius: 10px; padding: 12px 14px; color: #e6e9ee; font-size: 14px; font-family: 'Inter Tight', sans-serif; resize: vertical; outline: none;"></textarea>
+          <div>
+            <button onClick="{{ startIdea }}" style="background: #e8a33d; color: #17181b; border: none; border-radius: 8px; padding: 9px 18px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="background: #f2b558;">Run pipeline ▶</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ ideaShowBrief }}" hint-placeholder-val="{{ false }}">
+        <div style="background: #1d1f23; border: 1px solid #26282e; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="font-size: 13px; color: #c3c8cf; line-height: 1.45;">“{{ ideaText }}”</div>
+          <div style="display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; font-size: 12px;">
+            <span style="font-family: 'JetBrains Mono', monospace; color: #6b7078;">hook</span><span style="color: #c3c8cf;">{{ briefHook }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; color: #6b7078;">structure</span><span style="color: #c3c8cf;">{{ briefStructure }}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; color: #6b7078;">queries</span><span style="color: #c3c8cf;">{{ briefQueries }}</span>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+
+  <!-- ================= STEP 2 · SOURCES ================= -->
+  <section data-screen-label="Step 2 Sources" style="display: flex; gap: 16px;">
+    <div style="display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0;">
+      <div style="width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; border: 1px solid {{ dlRing }}; color: {{ dlRing }}; background: #1d1f23;">{{ dlBadge }}</div>
+      <div style="flex: 1; width: 1px; background: #26282e; margin-top: 8px;"></div>
+    </div>
+    <div style="flex: 1; padding-bottom: 26px; min-width: 0;">
+      <div style="display: flex; align-items: baseline; gap: 10px;">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Download sources</h2>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ dlRing }}; letter-spacing: 0.06em;">{{ dlStatusLabel }}</span>
+      </div>
+      <p style="margin: 4px 0 12px 0; font-size: 12px; color: #6b7078;">YouTube + Douyin search, download and dedupe. Uncheck clips you don't want.</p>
+
+      <sc-if value="{{ dlShowSources }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <sc-for list="{{ sources }}" as="s" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; background: #1d1f23; border: 1px solid #26282e; border-radius: 10px; opacity: {{ s.opacity }};">
+              <input type="checkbox" checked="{{ s.selected }}" data-sid="{{ s.id }}" onChange="{{ toggleSource }}" style="accent-color: #e8a33d; width: 14px; height: 14px; cursor: pointer; flex-shrink: 0;">
+              <div style="width: 58px; height: 34px; border-radius: 6px; flex-shrink: 0; background: repeating-linear-gradient(45deg, #26282e, #26282e 5px, #2c2f36 5px, #2c2f36 10px); display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 8px; color: #6b7078;">clip</div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="font-size: 12.5px; color: #d7dade; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ s.title }}</div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6b7078; margin-top: 2px;">{{ s.platform }} · {{ s.dur }} · {{ s.res }}</div>
+              </div>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ s.stateColor }}; flex-shrink: 0;">{{ s.state }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+
+  <!-- ================= STEP 3 · EDIT ================= -->
+  <section data-screen-label="Step 3 Edit" style="display: flex; gap: 16px;">
+    <div style="display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0;">
+      <div style="width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; border: 1px solid {{ editRing }}; color: {{ editRing }}; background: #1d1f23;">{{ editBadge }}</div>
+      <div style="flex: 1; width: 1px; background: #26282e; margin-top: 8px;"></div>
+    </div>
+    <div style="flex: 1; padding-bottom: 26px; min-width: 0;">
+      <div style="display: flex; align-items: baseline; gap: 10px;">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Edit · hyperframe</h2>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ editRing }}; letter-spacing: 0.06em;">{{ editStatusLabel }}</span>
+      </div>
+      <p style="margin: 4px 0 12px 0; font-size: 12px; color: #6b7078;">Claude drives hyperframe: cuts, pacing, captions, music sync.</p>
+
+      <sc-if value="{{ editShowTimeline }}" hint-placeholder-val="{{ false }}">
+        <div style="background: #1d1f23; border: 1px solid #26282e; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; height: 30px; border-radius: 6px; overflow: hidden; gap: 2px;">
+            <sc-for list="{{ timeline }}" as="seg" hint-placeholder-count="5">
+              <div title="{{ seg.label }}" style="width: {{ seg.w }}%; background: {{ seg.color }}; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; color: #17181b; font-weight: 700; overflow: hidden; white-space: nowrap;">{{ seg.tag }}</div>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <sc-for list="{{ cuts }}" as="c" hint-placeholder-count="4">
+              <div style="display: flex; gap: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9aa0a9;">
+                <span style="color: #6b7078; width: 84px; flex-shrink: 0;">{{ c.time }}</span>
+                <span style="color: #c3c8cf;">{{ c.desc }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6b7078;">total {{ editTotal }} · {{ editCutCount }} cuts · captions zh+en</div>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+
+  <!-- ================= STEP 4 · EXPORT ================= -->
+  <section data-screen-label="Step 4 Export" style="display: flex; gap: 16px;">
+    <div style="display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0;">
+      <div style="width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; border: 1px solid {{ expRing }}; color: {{ expRing }}; background: #1d1f23;">{{ expBadge }}</div>
+    </div>
+    <div style="flex: 1; padding-bottom: 10px; min-width: 0;">
+      <div style="display: flex; align-items: baseline; gap: 10px;">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Export</h2>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ expRing }}; letter-spacing: 0.06em;">{{ expStatusLabel }}</span>
+      </div>
+      <p style="margin: 4px 0 12px 0; font-size: 12px; color: #6b7078;">Render both orientations from one edit.</p>
+
+      <sc-if value="{{ expShowFormats }}" hint-placeholder-val="{{ false }}">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <sc-for list="{{ formats }}" as="f" hint-placeholder-count="2">
+            <div style="background: #1d1f23; border: 1px solid #26282e; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" checked="{{ f.on }}" data-fid="{{ f.id }}" onChange="{{ toggleFormat }}" style="accent-color: #e8a33d; width: 14px; height: 14px; cursor: pointer;">
+                <div style="width: {{ f.iconW }}px; height: {{ f.iconH }}px; border: 1.5px solid #6b7078; border-radius: 3px;"></div>
+                <div>
+                  <div style="font-size: 13px; font-weight: 600;">{{ f.name }}</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6b7078;">{{ f.spec }}</div>
+                </div>
+              </div>
+              <div style="height: 5px; background: #26282e; border-radius: 99px; overflow: hidden;">
+                <div style="height: 100%; width: {{ f.pct }}%; background: {{ f.barColor }}; border-radius: 99px; transition: width 0.3s;"></div>
+              </div>
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {{ f.fileColor }};">{{ f.file }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+
+  <!-- ===== Agent log (active step) ===== -->
+  <sc-if value="{{ showLog }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Agent Log" style="margin-top: 6px; background: #131417; border: 1px solid #26282e; border-radius: 10px; padding: 12px 16px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.8; color: #9aa0a9; max-height: 180px; overflow-y: auto;">
+      <div style="color: #6b7078; letter-spacing: 0.08em; font-size: 10px; margin-bottom: 4px;">CLAUDE · {{ logTitle }}</div>
+      <sc-for list="{{ logLines }}" as="l" hint-placeholder-count="2">
+        <div><span style="color: #4a4e57;">›</span> {{ l }}</div>
+      </sc-for>
+      <sc-if value="{{ agentWorking }}" hint-placeholder-val="{{ false }}"><span style="animation: blink 1s step-end infinite; color: #e8a33d;">▊</span></sc-if>
+    </div>
+  </sc-if>
+
+  <!-- ===== Review bar ===== -->
+  <sc-if value="{{ reviewOpen }}" hint-placeholder-val="{{ false }}">
+    <div data-screen-label="Review Bar" style="position: sticky; bottom: 16px; margin-top: 18px; background: #1d1f23; border: 1px solid #3a3325; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 30px rgba(0,0,0,0.45);">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #e8a33d; letter-spacing: 0.08em;">REVIEW · {{ reviewStepName }}</span>
+        <div style="flex: 1;"></div>
+        <button onClick="{{ approve }}" style="background: #2c4a38; color: #7fd6a4; border: 1px solid #3a6a4e; border-radius: 8px; padding: 8px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="background: #35583f;">✓ Approve</button>
+        <button onClick="{{ toggleFeedback }}" style="background: #26282e; color: #c3c8cf; border: 1px solid #33363d; border-radius: 8px; padding: 8px 16px; font-size: 12.5px; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="border-color: #4a4e57;">Request changes</button>
+      </div>
+      <sc-if value="{{ feedbackOpen }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 8px;">
+          <input placeholder="Tell Claude what to change…" value="{{ feedbackText }}" onChange="{{ setFeedbackText }}" onKeyDown="{{ feedbackKeyDown }}" style="flex: 1; background: #17181b; border: 1px solid #33363d; border-radius: 8px; padding: 9px 12px; color: #e6e9ee; font-size: 13px; font-family: 'Inter Tight', sans-serif; outline: none;">
+          <button onClick="{{ sendFeedback }}" style="background: #e8a33d; color: #17181b; border: none; border-radius: 8px; padding: 9px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="background: #f2b558;">Send to Claude</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- ===== Done bar ===== -->
+  <sc-if value="{{ allDone }}" hint-placeholder-val="{{ false }}">
+    <div style="margin-top: 18px; background: #1d2a22; border: 1px solid #3a6a4e; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px;">
+      <span style="color: #7fd6a4; font-size: 13px; font-weight: 600;">✓ Pipeline complete — 2 files exported</span>
+      <div style="flex: 1;"></div>
+      <button onClick="{{ resetAll }}" style="background: #26282e; color: #c3c8cf; border: 1px solid #33363d; border-radius: 8px; padding: 8px 16px; font-size: 12.5px; cursor: pointer; font-family: 'Inter Tight', sans-serif;" style-hover="border-color: #4a4e57;">New idea</button>
+    </div>
+  </sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 900, &quot;height&quot;: 900}, &quot;simSpeed&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;default&quot;: 700, &quot;min&quot;: 150, &quot;max&quot;: 2000, &quot;step&quot;: 50, &quot;unit&quot;: &quot;ms&quot;, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Simulation&quot;}, &quot;autoRunNext&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Workflow&quot;}, &quot;showAgentLog&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Workflow&quot;}}">
+class Component extends DCLogic {
+  state = {
+    batchMode: false,
+    queue: [
+      { n: '01', title: 'POV: 24h wilderness camping — cinematic recap', status: 'active' },
+      { n: '02', title: 'Street food tour Chengdu — top 5 stalls', status: 'queued' },
+    ],
+    queueDraft: '',
+    ideaText: 'POV: 24h wilderness camping — cinematic recap with drone shots',
+    // step statuses: idle | running | review | approved (locked implied by order)
+    status: { idea: 'idle', dl: 'locked', edit: 'locked', exp: 'locked' },
+    log: [],
+    logStep: null,
+    feedbackOpen: false,
+    feedbackText: '',
+    dlProgress: 0,      // how many sources revealed/downloaded
+    expPct: { v: 0, h: 0 },
+    selected: { s1: true, s2: true, s3: true, s4: false, s5: true, s6: true },
+    formatsOn: { v: true, h: true },
+  };
+
+  SOURCES = [
+    { id: 's1', platform: 'youtube', title: 'Solo Overnight in the Rain — Full Setup', dur: '12:40', res: '4K' },
+    { id: 's2', platform: 'douyin', title: '荒野露营第一视角 · 暴雨搭帐篷', dur: '01:12', res: '1080p' },
+    { id: 's3', platform: 'youtube', title: 'Cinematic Drone — Forest Valley Sunrise', dur: '03:05', res: '4K' },
+    { id: 's4', platform: 'douyin', title: '露营早餐 vlog · 咖啡与山', dur: '00:58', res: '1080p' },
+    { id: 's5', platform: 'youtube', title: 'Campfire Cooking ASMR — No Talking', dur: '08:22', res: '4K' },
+    { id: 's6', platform: 'douyin', title: '收帐篷延时摄影 · 24小时结束', dur: '00:45', res: '1080p' },
+  ];
+
+  SCRIPTS = {
+    idea: [
+      'reading idea…',
+      'audience: outdoor / POV shorts viewers',
+      'hook drafted: cold-open on rainstorm at 00:00',
+      'structure: hook → setup montage → night → payoff',
+      'generated 6 search queries (yt: 3, douyin: 3)',
+      'brief ready — waiting for your review',
+    ],
+    dl: [
+      'searching youtube: "solo overnight camping rain 4k"…',
+      'searching douyin: 荒野露营 第一视角…',
+      '14 candidates found, scoring relevance…',
+      'downloading 6 clips via yt-dlp…',
+      'dedupe + scene detection done',
+      'sources ready — uncheck any you don\u2019t want',
+    ],
+    edit: [
+      'opening hyperframe project…',
+      'auto-cut: 23 scenes → 11 keepers',
+      'pacing pass: hook ≤ 2.5s per cut',
+      'captions: zh+en burned, safe margins for 9:16',
+      'music sync: beat-matched at 128bpm',
+      'edit ready — review the timeline',
+    ],
+    exp: [
+      'rendering 9:16 @ 1080×1920 h264…',
+      'rendering 16:9 @ 1920×1080 h264…',
+      'loudness normalize −14 LUFS',
+      'thumbnails generated',
+      'exports complete',
+    ],
+    feedback: [
+      'applying your feedback…',
+      'revised — waiting for your review',
+    ],
+  };
+
+  STEP_NAMES = { idea: 'Idea → brief', dl: 'Download sources', edit: 'Edit · hyperframe', exp: 'Export' };
+  ORDER = ['idea', 'dl', 'edit', 'exp'];
+
+  componentWillUnmount() { clearInterval(this._t); }
+
+  runStep(key, script) {
+    clearInterval(this._t);
+    const lines = script || this.SCRIPTS[key];
+    const speed = this.props.simSpeed ?? 700;
+    this.setState(s => ({
+      status: { ...s.status, [key]: 'running' },
+      log: [], logStep: key, feedbackOpen: false,
+      dlProgress: key === 'dl' ? 0 : s.dlProgress,
+      expPct: key === 'exp' ? { v: 0, h: 0 } : s.expPct,
+    }));
+    let i = 0;
+    this._t = setInterval(() => {
+      i++;
+      this.setState(s => {
+        const next = { log: lines.slice(0, i) };
+        if (key === 'dl') next.dlProgress = Math.min(6, Math.round((i / lines.length) * 6));
+        if (key === 'exp') {
+          const p = Math.min(100, Math.round((i / lines.length) * 100));
+          next.expPct = { v: p, h: Math.max(0, p - 20) };
+        }
+        return next;
+      });
+      if (i >= lines.length) {
+        clearInterval(this._t);
+        if (key === 'exp') this.setState(s => ({ expPct: { v: 100, h: 100 } }));
+        this.setState(s => ({ status: { ...s.status, [key]: 'review' } }));
+      }
+    }, speed);
+  }
+
+  approve = () => {
+    const cur = this.ORDER.find(k => this.state.status[k] === 'review');
+    if (!cur) return;
+    const idx = this.ORDER.indexOf(cur);
+    const next = this.ORDER[idx + 1];
+    this.setState(s => ({ status: { ...s.status, [cur]: 'approved', ...(next ? { [next]: 'idle' } : {}) }, feedbackOpen: false, feedbackText: '' }));
+    if (next && (this.props.autoRunNext ?? true)) setTimeout(() => this.runStep(next), 350);
+  };
+
+  sendFeedback = () => {
+    const cur = this.ORDER.find(k => this.state.status[k] === 'review');
+    if (!cur || !this.state.feedbackText.trim()) return;
+    const fb = this.state.feedbackText.trim();
+    this.setState({ feedbackText: '', feedbackOpen: false });
+    this.runStep(cur, ['feedback: "' + fb + '"', ...this.SCRIPTS.feedback]);
+  };
+
+  ring(st) {
+    return { locked: '#4a4e57', idle: '#9aa0a9', running: '#e8a33d', review: '#e8a33d', approved: '#7fd6a4' }[st];
+  }
+  badge(key, st) {
+    if (st === 'approved') return '✓';
+    return String(this.ORDER.indexOf(key) + 1);
+  }
+  label(st) {
+    return { locked: 'LOCKED', idle: 'READY', running: 'RUNNING', review: 'NEEDS REVIEW', approved: 'APPROVED' }[st];
+  }
+
+  renderVals() {
+    const s = this.state;
+    const st = s.status;
+    const running = this.ORDER.find(k => st[k] === 'running');
+    const reviewKey = this.ORDER.find(k => st[k] === 'review');
+    const allDone = st.exp === 'approved';
+    const showLog = (this.props.showAgentLog ?? true) && s.logStep && s.log.length > 0 && !allDone;
+
+    const sources = this.SOURCES.map((src, i) => {
+      const done = st.dl === 'review' || st.dl === 'approved' || i < s.dlProgress;
+      return {
+        ...src,
+        selected: s.selected[src.id],
+        state: done ? 'downloaded' : 'downloading…',
+        stateColor: done ? '#7fd6a4' : '#e8a33d',
+        opacity: s.selected[src.id] ? 1 : 0.4,
+      };
+    }).filter((_, i) => st.dl === 'review' || st.dl === 'approved' || i < s.dlProgress);
+
+    const segColors = ['#e8a33d', '#8fb8de', '#e8a33d', '#b39ddb', '#8fb8de', '#e8a33d'];
+    const timeline = [
+      { tag: 'HOOK', w: 10, label: 'Rainstorm cold open' },
+      { tag: 'SETUP', w: 24, label: 'Tent setup montage' },
+      { tag: 'DRONE', w: 14, label: 'Valley sunrise' },
+      { tag: 'NIGHT', w: 22, label: 'Campfire cooking' },
+      { tag: 'MORNING', w: 18, label: 'Breakfast + coffee' },
+      { tag: 'PAYOFF', w: 12, label: 'Timelapse teardown' },
+    ].map((t, i) => ({ ...t, color: segColors[i] }));
+
+    const cuts = [
+      { time: '00:00–00:03', desc: 'cold open · rain hits tent (s2)' },
+      { time: '00:03–00:16', desc: 'setup montage · 5 cuts beat-matched (s1)' },
+      { time: '00:16–00:24', desc: 'drone sunrise · speed ramp (s3)' },
+      { time: '00:24–00:38', desc: 'campfire cooking · ASMR audio kept (s5)' },
+      { time: '00:38–00:52', desc: 'morning coffee · zh captions (s4→skipped, s1)' },
+      { time: '00:52–01:00', desc: 'teardown timelapse · logo out (s6)' },
+    ];
+
+    const expDone = st.exp === 'review' || st.exp === 'approved';
+    const formats = [
+      { id: 'v', name: 'Vertical', spec: '1080×1920 · 9:16 · douyin/shorts', iconW: 12, iconH: 20, pct: expDone ? 100 : s.expPct.v, on: s.formatsOn.v, file: expDone ? 'camping_24h_v.mp4 · 48.2 MB' : '—', fileColor: expDone ? '#7fd6a4' : '#4a4e57', barColor: expDone ? '#7fd6a4' : '#e8a33d' },
+      { id: 'h', name: 'Horizontal', spec: '1920×1080 · 16:9 · youtube', iconW: 20, iconH: 12, pct: expDone ? 100 : s.expPct.h, on: s.formatsOn.h, file: expDone ? 'camping_24h_h.mp4 · 61.7 MB' : '—', fileColor: expDone ? '#7fd6a4' : '#4a4e57', barColor: expDone ? '#7fd6a4' : '#e8a33d' },
+    ].filter(f => true);
+
+    return {
+      // header
+      batchMode: s.batchMode,
+      toggleBatch: () => this.setState({ batchMode: !s.batchMode }),
+      agentLabel: running ? 'claude: working' : reviewKey ? 'claude: waiting for you' : allDone ? 'claude: done' : 'claude: idle',
+      agentColor: running ? '#e8a33d' : reviewKey ? '#8fb8de' : allDone ? '#7fd6a4' : '#6b7078',
+      agentDotAnim: running ? 'pulse 1.2s ease-in-out infinite' : 'none',
+      // queue
+      queue: s.queue.map(q => ({ ...q, color: q.status === 'active' ? '#e8a33d' : '#6b7078' })),
+      queueDraft: s.queueDraft,
+      setQueueDraft: e => this.setState({ queueDraft: e.target.value }),
+      queueKeyDown: e => { if (e.key === 'Enter') this._addQueue(); },
+      addToQueue: () => this._addQueue(),
+      // idea
+      ideaText: s.ideaText,
+      setIdeaText: e => this.setState({ ideaText: e.target.value }),
+      startIdea: () => this.runStep('idea'),
+      ideaIdle: st.idea === 'idle',
+      ideaShowBrief: st.idea === 'review' || st.idea === 'approved',
+      ideaRing: this.ring(st.idea), ideaBadge: this.badge('idea', st.idea), ideaStatusLabel: this.label(st.idea),
+      briefHook: 'Cold-open: rain slams the tent at second zero — no intro.',
+      briefStructure: 'hook (3s) → setup montage → night cooking → sunrise payoff',
+      briefQueries: 'yt: "solo overnight camping rain 4k" +2 · douyin: 荒野露营 第一视角 +2',
+      // download
+      dlRing: this.ring(st.dl), dlBadge: this.badge('dl', st.dl), dlStatusLabel: this.label(st.dl),
+      dlShowSources: sources.length > 0 && st.dl !== 'locked',
+      sources,
+      toggleSource: e => {
+        const id = e.target.dataset.sid;
+        this.setState(p => ({ selected: { ...p.selected, [id]: !p.selected[id] } }));
+      },
+      // edit
+      editRing: this.ring(st.edit), editBadge: this.badge('edit', st.edit), editStatusLabel: this.label(st.edit),
+      editShowTimeline: st.edit === 'review' || st.edit === 'approved',
+      timeline, cuts, editTotal: '01:00', editCutCount: 11,
+      // export
+      expRing: this.ring(st.exp), expBadge: this.badge('exp', st.exp), expStatusLabel: this.label(st.exp),
+      expShowFormats: st.exp !== 'locked',
+      formats,
+      toggleFormat: e => {
+        const id = e.target.dataset.fid;
+        this.setState(p => ({ formatsOn: { ...p.formatsOn, [id]: !p.formatsOn[id] } }));
+      },
+      // log
+      showLog,
+      logTitle: s.logStep ? this.STEP_NAMES[s.logStep].toUpperCase() : '',
+      logLines: s.log,
+      agentWorking: !!running,
+      // review bar
+      reviewOpen: !!reviewKey,
+      reviewStepName: reviewKey ? this.STEP_NAMES[reviewKey].toUpperCase() : '',
+      approve: this.approve,
+      toggleFeedback: () => this.setState({ feedbackOpen: !s.feedbackOpen }),
+      feedbackOpen: s.feedbackOpen,
+      feedbackText: s.feedbackText,
+      setFeedbackText: e => this.setState({ feedbackText: e.target.value }),
+      feedbackKeyDown: e => { if (e.key === 'Enter') this.sendFeedback(); },
+      sendFeedback: this.sendFeedback,
+      // done
+      allDone,
+      resetAll: () => {
+        clearInterval(this._t);
+        this.setState({
+          status: { idea: 'idle', dl: 'locked', edit: 'locked', exp: 'locked' },
+          log: [], logStep: null, feedbackOpen: false, feedbackText: '',
+          dlProgress: 0, expPct: { v: 0, h: 0 },
+        });
+      },
+    };
+  }
+
+  _addQueue() {
+    const t = this.state.queueDraft.trim();
+    if (!t) return;
+    this.setState(s => ({
+      queue: [...s.queue, { n: String(s.queue.length + 1).padStart(2, '0'), title: t, status: 'queued' }],
+      queueDraft: '',
+    }));
+  }
+}
+</script>
+</body>
+</html>

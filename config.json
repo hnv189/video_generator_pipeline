@@ -1,0 +1,25 @@
+{
+  "os": ["macos", "windows"],
+  "hyperframe": {
+    "available": true,
+    "cli": "npx hyperframes",
+    "docs": "https://hyperframes.heygen.com/introduction",
+    "repo": "https://github.com/heygen-com/hyperframes"
+  },
+  "downloader": {
+    "youtube": "yt-dlp",
+    "douyin": "yt-dlp",
+    "douyin_fallback": "douyin-downloader"
+  },
+  "video": {
+    "max_resolution": "4k",
+    "preferred_format": "mp4",
+    "hook_max_seconds": 2.5,
+    "loudness_lufs": -14,
+    "vertical": { "width": 1080, "height": 1920 },
+    "horizontal": { "width": 1920, "height": 1080 },
+    "codec": "h264",
+    "caption_fontfile": null
+  },
+  "_caption_fontfile_note": "Set video.caption_fontfile to a CJK-capable font (e.g. a Noto Sans SC .ttf/.ttc path) or zh captions will render as tofu boxes in ffmpeg drawtext."
+}
